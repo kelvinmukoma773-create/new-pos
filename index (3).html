@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ECLIPSE POS</title>
+<style>
+:root{--bg:#f4f3ef;--card:#fff;--fg:#1c1b22;--mut:#67646f;--line:#dedbd3;--acc:#b45309;--on:#fff;--side:#15131f;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f0e14;--card:#1a1823;--fg:#eeecf3;--mut:#a19dab;--line:#302d3b;--acc:#f59e0b;--on:#1c1200;--side:#08070c;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f0e14;--card:#1a1823;--fg:#eeecf3;--mut:#a19dab;--line:#302d3b;--acc:#f59e0b;--on:#1c1200;--side:#08070c;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+#app{display:flex;min-height:100vh}nav{width:210px;background:var(--side);color:#eee;padding:14px;flex:none}
+.brand{display:flex;gap:10px;align-items:center;font-weight:700;margin-bottom:14px}.brand svg{width:40px;height:40px;flex:none}
+nav button{display:block;width:100%;text-align:left;background:none;color:#ddd;border:0}nav button.on{background:#f59e0b;color:#1c1200}
+main{flex:1;padding:18px;min-width:0}h2{margin:0 0 12px}h3{margin:0 0 8px;font-size:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px;overflow-x:auto}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}.two{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.stat b{display:block;font-size:22px}.mut{color:var(--mut);font-size:13px}
+input,select,button{font:inherit;padding:9px 10px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--fg);max-width:100%}
+button{cursor:pointer}.p{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:600}
+form,.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}label{display:grid;gap:3px;font-size:13px;color:var(--mut)}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:7px;border-bottom:1px solid var(--line);white-space:nowrap}
+.low{color:#dc2626;font-weight:600}#msg{position:fixed;right:12px;bottom:12px;background:var(--side);color:#fff;padding:10px 14px;border-radius:8px;display:none;z-index:9}
+.login{margin:8vh auto;width:min(360px,92%)}.login form{display:grid}
+@media(max-width:700px){#app{display:block}nav{width:auto;display:flex;flex-wrap:wrap;gap:4px}.brand{width:100%}nav button{width:auto}main{padding:12px}}
+</style>
+</head>
+<body>
+<div id="app"><p style="margin:30px">Connecting…</p></div><div id="msg" role="status"></div>
+<style>@media print{body *{visibility:hidden}.rc,.rc *{visibility:visible}.rc{position:absolute;left:0;top:0;color:#000}.rc button{display:none}}</style>
+<script>
+// Storage: everything is kept in this browser (localStorage).
+(()=>{const KEY='eclipse-pos-data',read=()=>JSON.parse(localStorage.getItem(KEY)||'{}'),subs=new Set(),ping=()=>subs.forEach(f=>f());
+const change=fn=>{const d=read();fn(d);localStorage.setItem(KEY,JSON.stringify(d));ping()};
+function query(c,o){const run=()=>{let d=Object.entries(read()[c]||{}).map(([id,v])=>({id,v}));for(const[f,op,x]of o.w)d=d.filter(r=>op==='>='?r.v[f]>=x:r.v[f]<=x);if(o.o)d.sort((a,b)=>b.v[o.o]-a.v[o.o]);return{docs:d.slice(0,o.l).map(r=>({id:r.id,data:()=>r.v})),metadata:{}}};
+ return{get:async()=>run(),where:(...a)=>query(c,{...o,w:[...o.w,a]}),orderBy:f=>query(c,{...o,o:f}),limit:l=>query(c,{...o,l}),onSnapshot(ok){const f=()=>ok(run());subs.add(f);setTimeout(f)},
+ doc:id=>({get:async()=>({data:()=>(read()[c]||{})[id]}),set:async v=>change(d=>{(d[c]=d[c]||{})[id]=v}),update:async v=>change(d=>Object.assign(d[c][id],v)),delete:async()=>change(d=>{delete(d[c]||{})[id]}),acquire:async()=>({acquired:true})})}}
+addEventListener('storage',ping);
+window.claude={use:async n=>n==='db'?{collection:c=>query(c,{w:[],l:1e6})}:{save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;a.click()}}};
+})();
+</script>
+<script>
+const SUN='<svg viewBox="0 0 48 48" role="img" aria-label="Solar eclipse"><defs><radialGradient id="c"><stop offset=".5" stop-color="#fff7d6"/><stop offset=".72" stop-color="#f59e0b"/><stop offset="1" stop-color="#f59e0b" stop-opacity="0"/></radialGradient></defs><circle cx="24" cy="24" r="23" fill="url(#c)"/><circle cx="24" cy="24" r="14" fill="#05040a"/></svg>';
+const $=s=>document.querySelector(s),app=$('#app');
+const e=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const K=n=>'KES '+Number(n||0).toLocaleString('en-KE',{minimumFractionDigits:2,maximumFractionDigits:2});
+const T=t=>new Date(t).toLocaleString('en-KE',{dateStyle:'medium',timeStyle:'short'});
+const day=t=>new Date(t).toLocaleDateString('en-CA');
+const sum=(a,f)=>a.reduce((s,x)=>s+(+f(x)||0),0);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let db,dl,me,view,cart=[],branch='',editP=null,report=null,loaded={};
+const D={settings:[],users:[],branches:[],products:[],sales:[],stock:[],expenses:[],bills:[]};
+const cfg=()=>D.settings.find(x=>x.id==='main')||{};
+const bizName=()=>(cfg().name||'ECLIPSE')+' POS';
+const bName=id=>D.branches.find(b=>b.id===id)?.name||'Main';
+const admin=()=>me?.role==='admin';
+function toast(m){const x=$('#msg');x.textContent=m;x.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>x.style.display='none',5000)}
+const fail=x=>toast(x?.code==='invalid_argument'?'Not saved: your access level does not allow this.':'Error: '+(x?.message||x));
+const save=(c,id,v)=>db.collection(c).doc(id).set(v);
+const rows=q=>q.docs.map(d=>({...d.data(),id:d.id}));
+function sub(c,q){return new Promise(res=>q.onSnapshot(s=>{D[c]=rows(s);if(!s.metadata.fromCache){loaded[c]=1;res()}if(me){brand();paint()}},x=>{fail(x);res()}))}
+async function hash(pw,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);const b=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(salt),iterations:100000},k,256);return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+const inp=(n,l,t='text',x='')=>`<label>${l}<input name="${n}" type="${t}" ${t==='number'?'min="0" step="any"':''} ${x}></label>`;
+const sel=(n,l,o)=>`<label>${l}<select name="${n}">${o.map(([v,t])=>`<option value="${e(v)}">${e(t)}</option>`).join('')}</select></label>`;
+const table=(h,r)=>r.length?`<table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map(c=>`<tr>${c.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</table>`:'<p class="mut">No records yet.</p>';
+const card=(t,b)=>`<section class="card"><h3>${t}</h3>${b}</section>`;
+const stats=a=>`<div class="grid">${a.map(([l,v])=>`<div class="card stat"><span class="mut">${l}</span><b>${v}</b></div>`).join('')}</div>`;
+
+async function start(){
+ db=await window.claude?.use('db');dl=await window.claude?.use('downloads');
+ if(!db){app.innerHTML='<p style="margin:30px">Storage is unavailable in this browser.</p>';return}
+ const slow=setTimeout(()=>toast('Still waiting for cloud data…'),10000);
+ await Promise.all(['settings','users','branches'].map(c=>sub(c,db.collection(c))));
+ clearTimeout(slow);login();
+}
+function login(){
+ me=null;const first=!D.users.length;
+ if(first&&!loaded.users){app.innerHTML='<p style="margin:30px">Could not read accounts. Reload to try again.</p>';return}
+ app.innerHTML=`<div class="login card"><div class="brand">${SUN}<span>${e(bizName())}</span></div><h3>${first?'Create the administrator account':'Sign in'}</h3><form>${first?inp('name','Full name','text','required'):''}${inp('user','Username','text','required autocomplete="username"')}${inp('pw','Password','password','required minlength="6"')}<label class="row"><input type="checkbox" id="show"> Show password</label><button class="p">${first?'Create account':'Sign in'}</button></form></div>`;
+ $('#show').onchange=v=>$('[name=pw]').type=v.target.checked?'text':'password';
+ $('form').onsubmit=async ev=>{ev.preventDefault();const f=Object.fromEntries(new FormData(ev.target)),id=f.user.trim().toLowerCase().replace(/[^a-z0-9_-]/g,'');
+  try{let u=D.users.find(x=>x.id===id);
+   if(first){const salt=uid();u={id,name:f.name,role:'admin',salt,hash:await hash(f.pw,salt),branch:''};await save('users',id,u)}
+   else{const c=u&&await cred(u);if(!c||c.hash!==await hash(f.pw,c.salt))return toast('Wrong username or password.')}
+   await enter(u)}catch(x){fail(x)}}
+}
+let subbed;
+async function cred(u){if(u.role==='admin')return u;const o=(await db.collection('passwords').doc(u.id).get()).data();return o&&o.base===u.hash?o:u}
+const ESC='\x1b@';
+async function send(conn,text){const data=new TextEncoder().encode(ESC+text.replace(/×/g,'x').replace(/[^\x0a\x1b\x20-\x7e@]/g,'?')+'\n\n\n\n');
+ if(conn==='USB'){if(!navigator.usb)throw Error('USB printing needs Chrome or Edge.');const d=await navigator.usb.requestDevice({filters:[]});await d.open();try{if(!d.configuration)await d.selectConfiguration(1);let n,ep;for(const i of d.configuration.interfaces){const f=i.alternates[0].endpoints.find(x=>x.direction==='out');if(f){n=i.interfaceNumber;ep=f.endpointNumber;break}}if(ep==null)throw Error('Not a printer.');await d.claimInterface(n);await d.transferOut(ep,data)}finally{await d.close()}return}
+ if(!navigator.bluetooth)throw Error('Bluetooth printing needs Chrome or Edge.');const s=[0x18f0,'49535343-fe7d-4ae5-8fa9-9fafd205e455','e7810a71-73ae-499d-8c15-faa9aef0c3f2'];const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:s}),g=await d.gatt.connect();
+ try{let c;for(const v of await g.getPrimaryServices()){c=(await v.getCharacteristics()).find(x=>x.properties.write||x.properties.writeWithoutResponse);if(c)break}if(!c)throw Error('No printable channel found.');for(let i=0;i<data.length;i+=20)await c.writeValue(data.slice(i,i+20))}finally{g.disconnect()}}
+function slip(s){const c=cfg(),row=(l,r)=>l.slice(0,31-r.length).padEnd(32-r.length)+r;return [c.name||'ECLIPSE',bName(s.branch),T(s.at),'Served by '+s.byName,'-'.repeat(32),...s.items.flatMap(i=>[i.name,row('  '+i.qty+' x '+i.price,(i.qty*i.price).toFixed(2))]),'-'.repeat(32),row('TOTAL KES',s.total.toFixed(2)),row('VAT incl.',s.vat.toFixed(2)),row('Paid by',s.method),'',c.footer??'Thank you!'].join('\n')}
+async function testPrint(){const out=m=>$('#pt').textContent=m;out('Connecting…');try{await send($('[name=conn]').value,bizName()+'\nPrinter test\n'+T(Date.now()));out('Test sent. Check that the printer produced a slip.')}catch(x){out('Test failed: '+x.message)}}
+async function enter(u){
+ me=u;branch=u.branch||D.branches[0]?.id||'';cart=[];
+ if(!subbed){subbed=1;const latest=c=>sub(c,db.collection(c).orderBy('at','desc').limit(1000));sub('products',db.collection('products').limit(1000));latest('stock');latest('sales');if(admin()){latest('expenses');latest('bills')}}
+ else if(admin()&&!loaded.expenses)['expenses','bills'].forEach(c=>sub(c,db.collection(c).orderBy('at','desc').limit(1000)));
+ go(admin()?'Dashboard':'POS / New Sale');
+}
+function brand(){const b=$('#bn');if(b)b.textContent=bizName();document.title=bizName()}
+function go(v){
+ view=v;editP=null;const tabs=admin()?['Dashboard','POS / New Sale','Products','Inventory','Expenses','Unpaid Bills','Reports','Settings','My Password']:['POS / New Sale','Inventory','My Password'];
+ if(!tabs.includes(v))view=tabs[0];
+ app.innerHTML=`<nav><div class="brand">${SUN}<span id="bn"></span></div>${tabs.map(t=>`<button data-go="${t}" class="${t===view?'on':''}">${t}</button>`).join('')}<p class="mut">${e(me.name)} · ${me.role==='admin'?'Administrator':'Employee'}<br>${e(bName(branch))}</p>${admin()&&D.branches.length?`<select id="br" aria-label="Branch">${D.branches.map(b=>`<option value="${e(b.id)}" ${b.id===branch?'selected':''}>${e(b.name)}</option>`).join('')}</select>`:''}<button data-a="out">Sign out</button></nav><main><h2>${view}</h2><div id="top"></div><div id="live"></div></main>`;
+ brand();if($('#br'))$('#br').onchange=x=>{branch=x.target.value;go(view)};
+ forms();paint();
+}
+const onForm=(id,fn)=>$(id).onsubmit=async ev=>{ev.preventDefault();const b=ev.submitter||{};b.disabled=true;try{await fn(Object.fromEntries(new FormData(ev.target)),ev.target)}catch(x){fail(x)}b.disabled=false};
+const stamp=()=>({at:Date.now(),by:me.id,byName:me.name,branch});
+async function bump(id,q){const r=db.collection('products').doc(id);for(let i=0;i<10;i++){if((await r.acquire({holder:tab,ttlMs:1000})).acquired){const s=await r.get();await r.update({stock:(+s.data().stock||0)+q});return}await sleep(300+Math.random()*200)}throw Error('Stock is busy; check inventory.')}
+const tab=uid();
+const logStock=(p,qty,note)=>save('stock',uid(),{pid:p.id,product:p.name,qty,note,...stamp()});
+
+function forms(){
+ const top=$('#top'),c=cfg();
+ if(view==='POS / New Sale'){
+  top.innerHTML='<div class="card"><input id="q" placeholder="Scan barcode or search product, then Enter" style="width:100%" aria-label="Search products"><input id="cust" placeholder="Customer name (for an unpaid bill)" style="width:100%;margin-top:8px"></div>';
+  $('#q').oninput=paint;$('#q').onkeydown=x=>{if(x.key!=='Enter')return;const v=x.target.value.trim();const p=D.products.find(p=>p.barcode===v)||found()[0];if(p){add(p.id);x.target.value='';paint()}};
+ }
+ if(view==='Products'){
+  top.innerHTML=card('Add or edit product',`<form id="pf">${inp('name','Product name','text','required')}${inp('barcode','Barcode')}${inp('buy','Buying price','number','required')}${inp('sell','Selling price','number','required')}${inp('stock','Current stock','number','required')}${inp('low','Low stock at','number','required')}${inp('image','Product image','file','accept="image/*"')}<label class="row"><input type="checkbox" name="noimg"> Remove image</label><button class="p">Save product</button><button type="reset">Clear</button></form>`);
+  $('#pf').onreset=()=>editP=null;
+  onForm('#pf',async(f,el)=>{const old=D.products.find(p=>p.id===editP),id=editP||uid();if(f.barcode&&D.products.some(p=>p.barcode===f.barcode&&p.id!==id))return toast('That barcode is already used.');const p={name:f.name,barcode:f.barcode.trim(),buy:+f.buy,sell:+f.sell,stock:+f.stock,low:+f.low,image:f.noimg?'':old?.image||''};const file=el.elements.image.files[0];if(file)p.image=await shrink(file);await save('products',id,p);const diff=p.stock-(old?old.stock:0);if(diff)await logStock({...p,id},diff,old?'Adjustment':'Opening stock');el.reset();toast('Product saved.')});
+ }
+ if(view==='Inventory'){
+  top.innerHTML=card('Stock in',`<form id="sf"><label>Product<select name="pid" id="sp" required></select></label>${inp('qty','Quantity','number','required')}<button class="p">Add stock</button></form>`);
+  onForm('#sf',async(f,el)=>{const p=D.products.find(p=>p.id===f.pid),q=+f.qty;if(!p||q<=0)return toast('Choose a product and quantity.');await bump(p.id,q);await logStock(p,q,'Stock in');el.reset();toast('Stock added.')});
+ }
+ if(view==='My Password'){
+  top.innerHTML=card('Change password',`<form id="mf">${inp('old','Current password','password','required')}${inp('pw','New password','password','required minlength="6"')}${inp('again','Repeat new password','password','required minlength="6"')}<label class="row"><input type="checkbox" id="show2"> Show passwords</label><button class="p">Change password</button></form>`);
+  $('#show2').onchange=x=>document.querySelectorAll('#mf input:not([type=checkbox])').forEach(i=>i.type=x.target.checked?'text':'password');
+  onForm('#mf',async(f,el)=>{const u=D.users.find(x=>x.id===me.id);if(!u)return toast('Account not found.');const c=await cred(u);if(c.hash!==await hash(f.old,c.salt))return toast('Current password is wrong.');if(f.pw!==f.again)return toast('New passwords do not match.');const salt=uid(),h=await hash(f.pw,salt);if(u.role==='admin')await db.collection('users').doc(u.id).update({salt,hash:h});else await save('passwords',u.id,{salt,hash:h,base:u.hash});el.reset();toast('Password changed.')});
+ }
+ if(view==='Expenses'){
+  top.innerHTML=card('Record expense',`<form id="xf">${inp('desc','Description','text','required')}${inp('amount','Amount (KES)','number','required')}${inp('when','Date and time','datetime-local','required')}<button class="p">Save expense</button></form>`);
+  onForm('#xf',async(f,el)=>{await save('expenses',uid(),{...stamp(),desc:f.desc,amount:+f.amount,at:+new Date(f.when)});el.reset();toast('Expense saved.')});
+ }
+ if(view==='Unpaid Bills'){
+  top.innerHTML=card('Add a bill the business owes',`<form id="uf">${inp('name','Supplier or payee','text','required')}${inp('desc','Description','text','required')}${inp('amount','Amount (KES)','number','required')}${inp('due','Due date','date')}<button class="p">Save bill</button></form><p class="mut">For a customer who will pay later, use “Unpaid bill” on POS / New Sale.</p>`);
+  onForm('#uf',async(f,el)=>{if(!(+f.amount>0))return toast('Enter an amount.');await save('bills',uid(),{...stamp(),kind:'supplier',name:f.name,desc:f.desc,total:+f.amount,due:f.due,status:'Unpaid'});el.reset();toast('Bill saved.')});
+ }
+ if(view==='Reports'){
+  const t=day(Date.now());
+  top.innerHTML=card('Date range',`<form id="rf">${inp('from','From','date',`value="${t.slice(0,8)}01" required`)}${inp('to','To','date',`value="${t}" required`)}${sel('br','Branch',[['','All branches'],...D.branches.map(b=>[b.id,b.name])])}<button class="p">Run report</button></form>`);
+  report=null;onForm('#rf',async f=>{const a=+new Date(f.from+'T00:00'),z=+new Date(f.to+'T23:59:59.999');const get=async n=>rows(await db.collection(n).where('at','>=',a).where('at','<=',z).orderBy('at','desc').limit(1000).get()).filter(x=>!f.br||x.branch===f.br);const[s,x,k]=await Promise.all(['sales','expenses','stock'].map(get));report={s,x,k};paint()});
+  $('#rf').requestSubmit();
+ }
+ if(view==='Settings'){
+  top.innerHTML=`<div class="two">${card('Business and receipt',`<form id="cf">${inp('name','Business name','text',`value="${e(c.name||'ECLIPSE')}" required`)}${inp('vat','VAT rate %','number',`value="${e(c.vat??16)}"`)}${inp('paybill','M-Pesa Paybill','text',`value="${e(c.paybill)}"`)}${inp('account','Paybill account no.','text',`value="${e(c.account)}"`)}${sel('conn','Printer connection',[['Bluetooth','Bluetooth'],['USB','USB']])}${inp('printer','Printer name','text',`value="${e(c.printer)}"`)}${inp('footer','Receipt footer','text',`value="${e(c.footer??'Thank you!')}"`)}${inp('logo','Receipt logo','file','accept="image/*"')}<button class="p">Save settings</button></form><p><button data-a="testprint">Test printer</button> <span id="pt" class="mut" role="status"></span></p>`)}
+  ${card('Branches',`<form id="bf">${inp('name','Branch name','text','required')}${inp('loc','Location','text','required')}<button class="p">Add branch</button></form>`)}
+  ${card('Accounts',`<form id="af">${inp('name','Full name','text','required')}${inp('user','Username','text','required')}${inp('pw','Password','password','required minlength="6"')}${sel('role','Role',[['employee','Employee'],['admin','Administrator']])}${sel('branch','Branch',[['','Main'],...D.branches.map(b=>[b.id,b.name])])}<button class="p">Save account</button></form><p class="mut">Reuse a username to reset its password or change its role.</p>`)}
+  ${card('Import and export',`<div class="row"><button data-a="export">Export backup</button><label>Import backup<input type="file" id="imp" accept=".json"></label></div><p class="mut">Import overwrites records with matching IDs. Accounts are not included.</p>`)}</div>`;
+  $('[name=conn]').value=c.conn||'Bluetooth';
+  onForm('#cf',async(f,el)=>{let logo=cfg().logo||'';const file=el.logo.files[0];if(file){const im=await createImageBitmap(file),k=Math.min(1,160/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);logo=cv.toDataURL('image/png')}delete f.logo;await save('settings','main',{...f,name:f.name.replace(/\s*POS$/i,''),vat:+f.vat,logo});toast('Settings saved.')});
+  onForm('#bf',async(f,el)=>{await save('branches',uid(),f);el.reset();toast('Branch added.')});
+  onForm('#af',async(f,el)=>{const id=f.user.trim().toLowerCase().replace(/[^a-z0-9_-]/g,''),salt=uid();if(!id||(id===me.id&&f.role!=='admin'))return toast('Invalid username, or you cannot demote yourself.');await save('users',id,{name:f.name,role:f.role,branch:f.branch,salt,hash:await hash(f.pw,salt)});el.reset();toast('Account saved.')});
+  $('#imp').onchange=async x=>{try{const j=JSON.parse(await x.target.files[0].text());let n=0;for(const col of ['settings','branches','products','sales','stock','expenses','bills'])for(const r of j[col]||[]){const{id,...v}=r;await save(col,String(id),v);n++}toast(n+' records imported.')}catch(err){fail(err)}};
+ }
+}
+async function shrink(file){let im;try{im=await createImageBitmap(file)}catch{throw Error('That file is not a readable image.')}const k=Math.min(1,200/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.max(1,im.width*k);cv.height=Math.max(1,im.height*k);const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(im,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',.8)}
+const pic=p=>/^data:image\/jpeg/.test(p.image)?`<img src="${e(p.image)}" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:8px">`:'';
+const found=()=>{const q=($('#q')?.value||'').toLowerCase();return D.products.filter(p=>(p.name+' '+p.barcode).toLowerCase().includes(q))};
+function add(id){const p=D.products.find(p=>p.id===id),i=cart.find(c=>c.pid===id);if((i?.qty||0)+1>p.stock)return toast('Not enough stock.');i?i.qty++:cart.push({pid:id,name:p.name,price:p.sell,cost:p.buy,qty:1})}
+const gross=s=>sum(s,x=>x.total-x.vat-x.cost);
+const saleTable=s=>table(['Time','Employee','Branch','Items','Method','Amount','Status',''],s.map(x=>[T(x.at),e(x.byName),e(bName(x.branch)),x.items.map(i=>`${e(i.qty)}× ${e(i.name)} @ ${e(i.price)}`).join(', '),e(x.method),K(x.total),e(x.status),`<button data-a="receipt" data-id="${e(x.id)}">Receipt</button>`]));
+const stockTable=k=>table(['Date and time','Product','Qty','Type','Employee','Branch',''],k.map(x=>[T(x.at),e(x.product),e(x.qty),e(x.note),e(x.byName),e(bName(x.branch)),admin()?`<button data-a="delstock" data-id="${e(x.id)}">Delete</button>`:'']));
+const expTable=x=>table(['Date and time','Description','Amount','By','Branch'],x.map(r=>[T(r.at),e(r.desc),K(r.amount),e(r.byName),e(bName(r.branch))]));
+let lastSale;
+function paint(){
+ const L=$('#live');if(!L||!me)return;const now=day(Date.now()),today=a=>a.filter(x=>day(x.at)===now);
+ const low=D.products.filter(p=>p.stock<=p.low);
+ if(view==='Dashboard'){const s=today(D.sales),x=sum(today(D.expenses),r=>r.amount);
+  L.innerHTML=stats([['Sales today',K(sum(s,r=>r.total))],['Net profit today',K(gross(s)-x)],['Transactions',s.length],['Expenses today',K(x)]])+card('Low stock alerts',table(['Product','Stock','Threshold'],low.map(p=>[e(p.name),`<span class="low">${e(p.stock)}</span>`,e(p.low)])))+card('Stock added today',stockTable(today(D.stock).filter(k=>k.qty>0)))+card('Recent transactions',saleTable(D.sales.slice(0,8)))}
+ if(view==='POS / New Sale'){const total=sum(cart,i=>i.price*i.qty),c=cfg();
+  L.innerHTML=`<div class="two">${card('Products',table(['Product','Price','Stock',''],found().slice(0,30).map(p=>[pic(p)+e(p.name),K(p.sell),e(p.stock),`<button data-a="add" data-id="${e(p.id)}">Add</button>`])))}<div>${card('Current sale',table(['Item','Qty','Amount'],cart.map((i,n)=>[e(i.name),`<button data-a="less" data-id="${n}">−</button> ${i.qty} <button data-a="add" data-id="${e(i.pid)}">+</button>`,K(i.price*i.qty)]))+`<h2>Total ${K(total)}</h2>${c.paybill?`<p class="mut">M-Pesa Paybill ${e(c.paybill)} ${c.account?'· Acc '+e(c.account):''}</p>`:''}<div class="row">${['M-Pesa','Cash','Bank card'].map(m=>`<button class="p" data-a="pay" data-id="${m}" ${cart.length?'':'disabled'}>${m}</button>`).join('')}<button data-a="credit" ${cart.length?'':'disabled'}>Unpaid bill</button></div><p class="mut">Confirm payment is received before choosing a method.</p>`)}${lastSale?card('Last receipt',receipt(lastSale)):''}</div></div>`}
+ if(view==='Products')L.innerHTML=card('Products',table(['Name','Barcode','Buying','Selling','Stock','Low at',''],D.products.map(p=>[pic(p)+e(p.name),e(p.barcode),K(p.buy),K(p.sell),`<span class="${p.stock<=p.low?'low':''}">${e(p.stock)}</span>`,e(p.low),`<button data-a="edit" data-id="${e(p.id)}">Edit</button>`])));
+ if(view==='Inventory'){const s=$('#sp'),v=s.value;s.innerHTML='<option value="">Choose…</option>'+D.products.map(p=>`<option value="${e(p.id)}">${e(p.name)} (${e(p.stock)})</option>`).join('');s.value=v;L.innerHTML=card('Current stock',table(['Product','Stock',''],D.products.map(p=>[e(p.name),e(p.stock),admin()?`<button data-a="delprod" data-id="${e(p.id)}">Delete product</button>`:''])))+card('Inventory history',stockTable(D.stock))}
+ if(view==='Unpaid Bills'){const open=D.bills.filter(b=>b.status==='Unpaid');
+  const list=k=>table(['Date','Name','Details','Due','Amount','Status','Actions'],D.bills.filter(b=>b.kind===k).map(b=>[T(b.at),e(b.name),e(b.desc),e(b.due||''),K(b.total),e(b.status),(b.status==='Unpaid'?['M-Pesa','Cash','Bank card'].map(m=>`<button data-a="paybill" data-id="${e(b.id)}" data-m="${m}">Paid: ${m}</button>`).join(' ')+' ':'')+`<button data-a="delbill" data-id="${e(b.id)}">Delete</button>`]));
+  L.innerHTML=stats([['Customers owe',K(sum(open.filter(b=>b.kind==='customer'),b=>b.total))],['Business owes',K(sum(open.filter(b=>b.kind==='supplier'),b=>b.total))]])+card('Customer bills',list('customer'))+card('Business bills',list('supplier'))}
+ if(view==='Expenses')L.innerHTML=card('Expenses',expTable(D.expenses));
+ if(view==='Reports'&&report){const{s,x,k}=report,ex=sum(x,r=>r.amount);
+  const ids=[...new Set([...D.users.map(u=>u.id),...s.map(r=>r.by)])];
+  const emp=ids.map(i=>{const m=s.filter(r=>r.by===i);return{n:D.users.find(u=>u.id===i)?.name||m[0]?.byName,c:m.length,t:sum(m,r=>r.total),g:gross(m)}}).sort((a,b)=>b.t-a.t);
+  L.innerHTML=stats([['Sales',K(sum(s,r=>r.total))],['VAT in sales',K(sum(s,r=>r.vat))],['Gross profit',K(gross(s))],['Expenses',K(ex)],['Net profit',K(gross(s)-ex)],['Transactions',s.length]])+(s.length===1000?'<p class="low">Showing the latest 1,000 sales only. Narrow the dates.</p>':'')+'<p class="mut">Gross profit = sales − VAT − buying cost. Net = gross − expenses.</p>'+card('Employee performance',table(['Employee','Transactions','Total sales','Gross profit'],emp.map(r=>[e(r.n),r.c,K(r.t),K(r.g)])))+card('Sales and transactions',saleTable(s))+card('Expenses',expTable(x))+card('Inventory activity',stockTable(k))}
+ if(view==='Settings'){let l=$('#live');l.innerHTML=card('Current branches and accounts',table(['Branch','Location'],D.branches.map(b=>[e(b.name),e(b.loc)]))+table(['Name','Username','Role',''],D.users.map(u=>[e(u.name),e(u.id),e(u.role),u.id===me.id?'':`<button data-a="deluser" data-id="${e(u.id)}">Delete</button>`])))}
+}
+function receipt(s){const c=cfg();return `<div class="rc"><div style="text-align:center">${/^data:image\/png/.test(c.logo)?`<img src="${e(c.logo)}" alt="Logo" style="max-width:120px"><br>`:''}<b>${e(c.name||'ECLIPSE')}</b><br>${e(bName(s.branch))} · ${T(s.at)}<br>Served by ${e(s.byName)}</div>${table(['Item','Qty','Price'],s.items.map(i=>[e(i.name),e(i.qty),K(i.price)]))}<p><b>Total ${K(s.total)}</b><br>VAT incl. ${K(s.vat)} · ${e(s.method)}</p><p style="text-align:center">${e(c.footer??'Thank you!')}</p><button data-a="print">Print receipt</button> <button data-a="bt" data-id="${e(s.id)}">Print via Bluetooth</button> <button data-a="usb" data-id="${e(s.id)}">Print via USB</button></div>`}
+async function act(a,id,el){
+ if(a==='out')return login();
+ if(a==='print')return print();
+ if(a==='add'){add(id);return paint()}
+ if(a==='less'){if(!--cart[id].qty)cart.splice(id,1);return paint()}
+ if(a==='pay'){el.disabled=true;const items=cart,total=sum(items,i=>i.price*i.qty),v=+(cfg().vat??16);cart=[];
+  const s={...stamp(),items,total,vat:total*v/(100+v),cost:sum(items,i=>i.cost*i.qty),method:id,status:'Completed'},sid=uid();
+  try{await save('sales',sid,s)}catch(x){cart=items;paint();throw x}
+  lastSale={...s,id:sid};for(const i of items)await bump(i.pid,-i.qty);toast('Sale recorded.');return paint()}
+ if(a==='receipt'){const s=[...D.sales,...(report?.s||[])].find(x=>x.id===id);const m=$('#top');m.innerHTML=card('Receipt',receipt(s))+(view==='Reports'?'<button data-a="rerun">Back to filters</button>':'');return scrollTo(0,0)}
+ if(a==='rerun')return go('Reports');
+ if(a==='edit'){editP=id;const p=D.products.find(p=>p.id===id),f=$('#pf');for(const n of ['name','barcode','buy','sell','stock','low'])f.elements[n].value=p[n];return scrollTo(0,0)}
+ if(a==='testprint')return testPrint();
+ if(a==='bt'||a==='usb'){const s=[lastSale,...D.sales,...(report?.s||[])].find(x=>x&&x.id===id);if(!s)return toast('Receipt not found.');toast('Connecting to printer…');await send(a==='usb'?'USB':'Bluetooth',slip(s));return toast('Sent to printer.')}
+ if(a==='credit'){const name=$('#cust').value.trim();if(!name)return toast('Enter the customer name first.');el.disabled=true;const items=cart,total=sum(items,i=>i.price*i.qty),v=+(cfg().vat??16);cart=[];
+  try{await save('bills',uid(),{...stamp(),kind:'customer',name,desc:items.map(i=>i.qty+'× '+i.name).join(', '),items,total,vat:total*v/(100+v),cost:sum(items,i=>i.cost*i.qty),status:'Unpaid'})}catch(x){cart=items;paint();throw x}
+  for(const i of items)await bump(i.pid,-i.qty);$('#cust').value='';toast('Unpaid bill saved.');return paint()}
+ if(a==='paybill'){if(!admin())return;el.disabled=true;const b=D.bills.find(x=>x.id===id);if(!b||b.status!=='Unpaid')return;
+  if(b.kind==='customer')await save('sales','bill-'+id,{at:Date.now(),by:b.by,byName:b.byName,branch:b.branch,items:b.items,total:b.total,vat:b.vat,cost:b.cost,method:el.dataset.m,status:'Completed'});
+  else await save('expenses','bill-'+id,{...stamp(),desc:'Bill: '+b.name+' - '+b.desc+' ('+el.dataset.m+')',amount:b.total});
+  await db.collection('bills').doc(id).update({status:'Paid'});return toast('Bill marked paid.')}
+ if(a==='delbill'){if(!admin())return;if(el.textContent!=='Confirm'){el.textContent='Confirm';return}const b=D.bills.find(x=>x.id===id);if(b.kind==='customer'&&b.status==='Unpaid')for(const i of b.items)if(D.products.some(p=>p.id===i.pid))await bump(i.pid,i.qty);await db.collection('bills').doc(id).delete();return}
+ if(a==='delprod'){if(!admin())return;if(el.textContent!=='Confirm'){el.textContent='Confirm';return}await db.collection('products').doc(id).delete();cart=cart.filter(c=>c.pid!==id);return toast('Product deleted.')}
+ if(a==='delstock'||a==='deluser'){if(!admin())return;if(el.textContent!=='Confirm'){el.textContent='Confirm';return}
+  if(a==='deluser')return db.collection('users').doc(id).delete();
+  const k=[...D.stock,...(report?.k||[])].find(x=>x.id===id);if(D.products.some(p=>p.id===k.pid))await bump(k.pid,-k.qty);await db.collection('stock').doc(id).delete();el.closest('tr').remove();return}
+ if(a==='export'){if(!dl)return toast('Downloads are unavailable here.');const o={};for(const c of ['settings','branches','products','sales','stock','expenses','bills'])o[c]=rows(await db.collection(c).limit(1000).get());await dl.save({filename:'pos-backup.json',data:JSON.stringify(o)})}
+}
+app.onclick=async x=>{const b=x.target.closest('button');if(!b)return;if(b.dataset.go)return go(b.dataset.go);if(b.dataset.a)try{await act(b.dataset.a,b.dataset.id,b)}catch(err){fail(err)}};
+start();
+</script>
+</body>
+</html>
